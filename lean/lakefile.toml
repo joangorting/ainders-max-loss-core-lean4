@@ -1,0 +1,24 @@
+name = "max_loss_core_lean4"
+version = "1.0.0"
+description = "Lean 4.36.0 machine-checked disproof of maximum-loss core existence in 2D Euclidean space, sharp alpha-core emptiness lower bound, and exact minimality reductions"
+license = "MIT"
+keywords = ["math", "clustering", "proportional-fairness", "core", "euclidean-geometry", "lean4"]
+defaultTargets = ["MaxLossCore", "Solution"]
+
+[leanOptions]
+pp.unicode.fun = true
+autoImplicit = false
+relaxedAutoImplicit = false
+maxSynthPendingDepth = 3
+
+[[require]]
+name = "mathlib"
+scope = "leanprover-community"
+rev = "v4.36.0"
+
+[[lean_lib]]
+name = "MaxLossCore"
+
+[[lean_lib]]
+name = "Solution"
+roots = ["Solution"]

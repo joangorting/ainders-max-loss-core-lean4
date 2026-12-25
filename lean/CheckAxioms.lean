@@ -1,0 +1,7 @@
+import Solution
+
+#print axioms MaxLossCore.disproof_open_question_1_r2
+#print axioms MaxLossCore.universal_small_tau_core_existence
+#print axioms MaxLossCore.exact_strict_order_and_mindiam_reduction
+#print axioms MaxLossCore.positive_controls_1d_and_8pt
+#print axioms MaxLossCore.exists_dev_ge_iff_eq

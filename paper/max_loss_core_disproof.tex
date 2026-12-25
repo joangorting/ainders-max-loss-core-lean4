@@ -1,0 +1,308 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[margin=2.25cm]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{microtype}
+\usepackage{hyperref}
+\usepackage{tikz}
+\usepackage{enumitem}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue!60!black,
+  citecolor=blue!60!black,
+  urlcolor=blue!60!black,
+  pdftitle={Exact Minimality, Explicit Planar alpha-Core Lower Bound, and Lean 4 Verification for Maximum-Loss Clustering},
+  pdfauthor={Anders Houlberg}
+}
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{definition}{Definition}
+\newtheorem{remark}{Remark}
+
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\N}{\mathbb{N}}
+
+\title{\textbf{Maximum-Loss Core Emptiness in the Euclidean Plane:\\Exact Agent Minimality, Explicit Planar $\alpha$-Core Lower Bound,\\and Machine-Checked Lean 4 Verification}}
+
+\author{Anders Houlberg\\
+\small Ainders Math Lab, Copenhagen, Denmark\\
+\small ORCID: \href{https://orcid.org/0009-0001-5943-3957}{0009-0001-5943-3957}}
+
+\date{December 25, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Caragiannis, Micha, and Shah (\emph{NeurIPS 2024}, \texttt{arXiv:\allowbreak 2410.\allowbreak 23273v1}) asked in Open Question~1 whether a core clustering always exists under maximum loss.
+Bredereck, Deltl, Kellerhals, and Peters (\texttt{arXiv:\allowbreak 2511.\allowbreak 19107v1}, November~2025) first answered this question in the negative, proving that for every $k \ge 3$ there exists a non-Euclidean (pseudo-)metric instance with $n \ge 9$ agents ($k \mid n$) whose $\alpha$-core is empty for all $\alpha < 2^{1/5} \approx 1.1487$, together with a computer-aided nine-agent planar Euclidean example (with coincident floating-point coordinates) reporting $\alpha$-core emptiness for $\alpha < 1.138$.
+Building on this line of work, we establish three sharp, machine-verified results under strict-all blocking:
+\begin{enumerate}[leftmargin=1.8em,itemsep=2pt]
+  \item \textbf{Exact Agent Minimality ($n^* = 9$ for Strict-All Blocking):} For every $1 \le n \le 8$, every $k \ge 1$, and every symmetric non-negative dissimilarity $d : N \times N \to \R_{\ge 0}$ with $d(i,i)=0$ (allowing arbitrary ties and without requiring the triangle inequality), a strict-all $1$-core clustering \emph{always} exists. Thus $n^* = 9$ is the exact minimum positive agent count. At $n = 9$, a strict-all $1$-core also always exists for $k \in \{1, 4, 5, 6, 7, 8, 9\}$ (leaving only $(9,2)$ open).
+  \item \textbf{Strengthened Strictly-Positive Integer Witness in $\R^2$ and Witness-Sharp $\alpha$-Core Threshold:} We exhibit nine \emph{pairwise-distinct} integer lattice points $p_0,\dots,p_8 \in \Z^2 \subset \R^2$ (a strict Euclidean metric with $d(i,j) > 0$ for all $i \ne j$ and no floating-point rounding) with $k=3$ clusters whose strict-all and weak-plus-one-strict $\alpha$-cores are both empty across all $3^9 = 19{,}683$ labeled $3$-clusterings (including empty clusters) for every $\alpha \in \bigl[0, \sqrt{324{,}850 / 246{,}773}\bigr)$, raising the planar lower bound from $\approx 1.13857$ to $\alpha^* = \sqrt{324{,}850 / 246{,}773} \approx 1.147341 > \frac{1147}{1000} > \frac{8}{7}$ (exact for this configuration and within $0.12\%$ of the fixed-certificate LP optimum and prior general-metric lower bound $2^{1/5}$). At exact equality $\alpha = \alpha^*$, precisely $90$ labeled ($15$ unordered) $3$-clusterings enter the strict-all $\alpha^*$-core, whereas $0$ lie in the weak-plus-one-strict $\alpha^*$-core. Combined with the 1D existence theorem of Caragiannis, Micha, and Shah, this gives a sharp dimensional transition for the strict-all core ($\R^1$ versus $\R^2$), whereas weak-plus-one-strict blocking already fails on the four-point line $\{0,1,2,4\}$ with $k=2$.
+  \item \textbf{Unconditional Lean 4 Formalization and External Proof Artifacts:} The open-interval $\alpha$-core emptiness theorem in $\R^2$ ($\alpha \in [0, \alpha^*)$), universal existence theorems ($k=1$ and $n \le 2k$), exact tie-breaking and symmetry-breaking reductions, and two positive controls are proved unconditionally in Lean~\texttt{v4.36.0} (zero \texttt{sorry}, zero \texttt{native\_\allowbreak decide}, zero floating point, standard axioms only) and verified across four runs on three distinct kernel implementations (\texttt{lake}, \texttt{leanchecker}, \texttt{nanoda\_bin}, and \texttt{con-ron}). Independent external exact-arithmetic components verify all seven \texttt{CaDiCaL} ASCII LRAT minimality proofs via \texttt{lrat-check} (all six nontrivial $n \le 8$ pairs plus $(9,4)$), the exact endpoint counts and blocking-triad decomposition at $\alpha = \alpha^*$, the four-point 1D weak-blocking distinction, the fixed-certificate LP attainment metric for $2^{1/5}$, exhaustive enumeration over all $9{,}172{,}278$ assignment--coalition pairs, and an $87$-test heterogeneous control suite ($85$ tamper rejections plus $2$ positive sanity controls).
+\end{enumerate}
+\end{abstract}
+
+\section{Introduction, Problem Statement, and Prior Work}
+
+Caragiannis, Micha, and Shah~\cite{CMS2024} introduced proportional fairness in non-centroid clustering, adapting the cooperative game-theoretic \emph{core} from centroid clustering~\cite{chen2019proportionally,micha2020proportionally} to settings where agents evaluate clusters directly via pairwise distances to fellow members rather than to an abstract center.
+We adopt their model from Sections~2 and~3 of~\cite{CMS2024}, together with two natural extensions used in our analysis: allowing $\alpha \ge 0$ (extending Definition~1 of~\cite{CMS2024}, which restricts to $\alpha \ge 1$; for non-negative losses, emptiness on $[0, \alpha^*)$ is logically equivalent to emptiness on $[1, \alpha^*)$ and avoids an unnecessary lower-bound hypothesis $\alpha \ge 1$) and considering weak-plus-one-strict blocking alongside strict-all blocking.
+
+\begin{definition}[Model and $\alpha$-Core, adapted from~\cite{CMS2024}]
+Let $N = \{0,\dots,n-1\}$ be a set of $n \ge 1$ agents, $k \ge 1$ the desired number of clusters, and $d : N \times N \to \R_{\ge 0}$ a distance metric satisfying $d(i,i)=0$, $d(i,j)=d(j,i)$, and $d(i,\ell) \le d(i,j) + d(j,\ell)$ for all $i,j,\ell \in N$.
+A \emph{$k$-clustering} $C = (C_1,\dots,C_k)$ is a partition of $N$ into $k$ pairwise-disjoint clusters whose union is $N$, where empty clusters $C_t = \emptyset$ are permitted; write $C(i)$ for the cluster containing $i$.
+Under the \emph{maximum loss}, the cost to agent $i \in S$ in group $S \subseteq N$ is
+\[
+  \ell_i(S) \;=\; \max_{j \in S} d(i, j).
+\]
+For $\alpha \ge 0$ (with $\alpha \ge 1$ the standard domain of Definition~1 in~\cite{CMS2024}), a $k$-clustering $C$ lies in the \emph{(strict-all) $\alpha$-core} if there is no subset $S \subseteq N$ with $|S| \ge n/k$ such that
+\[
+  \alpha \cdot \ell_i(S) \;<\; \ell_i(C(i)) \qquad \text{for all } i \in S.
+\]
+The $1$-core is called the \emph{core}.
+We also consider the stricter \emph{weak-plus-one-strict $\alpha$-core}, where a coalition $S$ with $|S| \ge n/k$ blocks if $\alpha \cdot \ell_i(S) \le \ell_i(C(i))$ for all $i \in S$ with strict inequality for at least one $i \in S$.
+\end{definition}
+
+For arbitrary losses,~\cite{CMS2024} showed that no finite $\alpha$-core approximation exists (Theorem~1).
+For average loss, they proved that on general metric spaces no $\alpha$-core clustering is guaranteed for $\alpha < \frac{1+\sqrt{3}}{2} \approx 1.366$ (Theorem~2), and separately proved that the ordinary $1$-core can already be empty on the 1D line $\R^1$ with $k=2$ (Appendix~B.2).
+For maximum loss, however, they proved that \textsc{GreedyCapture}---specifically \textsc{GreedyCohesiveClustering} instantiated with the \textsc{SmallestAgentBall} subroutine---always outputs a $2$-core clustering in $O(kn)$ time (Theorem~3), and that an exact (strict-all) $1$-core clustering always exists on the 1D line $\R^1$ (Appendix~B.1).
+They left general existence of the maximum-loss core as their first open question:
+\begin{quote}\itshape
+  \textbf{Open Question 1 (\cite{CMS2024}, Section~3):} For the maximum loss, does there always exist a clustering in the core?
+\end{quote}
+
+\paragraph{Prior resolution and our contributions.}
+Bredereck, Deltl, Kellerhals, and Peters~\cite{BDKP2025} first resolved Open Question~1 in the negative.
+In Theorem~1 of~\cite{BDKP2025}, they proved that for every $k \ge 3$ there exists a non-Euclidean (pseudo-)metric space with $n \ge 9$ agents, where $n$ is divisible by $k$ (using coincident agent groups $G_1, G_3$), admitting no $\alpha$-core $k$-clustering for any $\alpha < 2^{1/5} \approx 1.148698$.
+In Theorem~2 of~\cite{BDKP2025}, they complemented this with a computer-aided nine-agent, $k=3$ planar Euclidean example (having coincident points for $G_1$ and $G_3$ and eight-digit floating-point coordinates in their Appendix~A) reporting $\alpha$-core emptiness for $\alpha < 1.138$.
+(As a reproducibility note, exact rational evaluation of the printed Appendix~A coordinates in~\cite{BDKP2025} admits one unordered strict-all $1$-core partition, $\{\{a,b,G_2\},\{c,G_1\},\{w,G_3\}\}$; negating the printed $y$-coordinate of $b$ from $+0.70311454$ to $-0.70311454$ eliminates the $1$-core and reproduces their reported lower bound, $\alpha \approx 1.138570 > 1.138$.)
+
+The present work advances this theory in four distinct directions:
+(i) we establish \textbf{exact agent minimality} ($n^* = 9$) for strict-all blocking across all $k \ge 1$ and all symmetric non-negative dissimilarities with zero diagonal (not addressed in~\cite{BDKP2025});
+(ii) we construct nine \emph{pairwise-distinct} integer lattice points in $\Z^2 \subset \R^2$ (a strict Euclidean metric with zero floating-point error) improving the planar lower bound from $\approx 1.138570$ to the exact algebraic threshold $\alpha^* = \sqrt{324{,}850 / 246{,}773} \approx 1.147341$, closing over $86\%$ of the gap to the prior general-metric lower bound $2^{1/5}$ (while remaining exact for our published witness rather than claiming global planar optimality), and completely resolve this witness's boundary $\alpha = \alpha^*$;
+(iii) we replace unverified floating-point scripts with an \textbf{unconditional Lean~\texttt{v4.36.0} formalization} verified across three independent proof kernels, paired with \texttt{lrat-check}-verified SAT proofs for minimality; and
+(iv) we clarify the strict-all versus weak-plus-one-strict dimensional distinction: the four-point 1D line $\{0,1,2,4\} \subset \R^1$ with $k=2$ admits $8$ labeled strict-all $1$-core clusterings yet $0$ weak-plus-one-strict $1$-core clusterings, confirming that both the $\R^1$-versus-$\R^2$ dichotomy and $n^*=9$ minimality are specifically properties of strict-all blocking.
+
+\section{Strengthened Counterexample in \texorpdfstring{$\R^2$}{R2} and Witness-Sharp \texorpdfstring{$\alpha$}{alpha}-Core Threshold}
+
+\begin{theorem}[Strict Planar Integer Witness and Exact Threshold in $\R^2$]
+\label{thm:main}
+Consider the nine pairwise-distinct integer lattice points $p_0,\dots,p_8 \in \Z^2 \subset \R^2$ listed in Table~\ref{tab:points}, equipped with the standard Euclidean metric $d(i,j) = \|p_i - p_j\|_2$, and set $k = 3$.
+Define the exact threshold
+\[
+  \alpha^* \;=\; \sqrt{\frac{324{,}850}{246{,}773}} \;\approx\; 1.1473412691 \;>\; \frac{1147}{1000} \;>\; \frac{8}{7}.
+\]
+Then:
+\begin{enumerate}[leftmargin=1.8em,itemsep=1pt]
+  \item \emph{(Lean~4 formalized)} For every $\alpha \in [0, \alpha^*)$, every $3$-clustering $C = (C_1,C_2,C_3)$ of $\{0,\dots,8\}$ (across all $3^9 = 19{,}683$ labeled assignments, allowing empty clusters, and hence also all $18{,}150$ surjective $3$-clusterings) admits a deviating triad $S \subseteq \{0,\dots,8\}$ of size $|S| = 3 = 9/3$ satisfying $\alpha \cdot \ell_i(S) < \ell_i(C(i))$ for all $i \in S$.
+  \item \emph{(Lean~4 formalized)} Consequently, both the strict-all $\alpha$-core and the weak-plus-one-strict $\alpha$-core are empty for all $\alpha \in [0, \alpha^*)$; in particular, the exact $1$-core is empty.
+  \item \emph{(Exact rational computation)} At the exact endpoint $\alpha = \alpha^*$, precisely $90$ labeled $3$-clusterings ($15$ unordered partitions) lie in the strict-all $\alpha^*$-core, whereas $0$ clusterings lie in the weak-plus-one-strict $\alpha^*$-core. On $11$ of the $15$ unordered endpoint partitions, the triad $\{0,4,8\}$ weak-blocks at $\alpha^*$; on the remaining $4$ unordered partitions (where $p_0,p_4,p_7$ share a cluster, e.g., $\{\{0,4,7\},\{1,3,8\},\{2,5,6\}\}$), the triad $\{1,4,8\}$ weak-blocks at $\alpha^*$. In all $15$ cases, agent~$4$ (clustered with~$7$) attains the exact boundary ratio $d(4,7)^2 / d(4,8)^2 = 649{,}700 / 493{,}546 = 324{,}850 / 246{,}773 = (\alpha^*)^2$ (since $\ell_4(\{0,4,8\}) = \ell_4(\{1,4,8\}) = d(4,8)$) and is indifferent, while the other two triad members strictly improve.
+\end{enumerate}
+\end{theorem}
+
+\begin{table}[t]
+\centering
+\caption{The nine pairwise-distinct integer points $p_0,\dots,p_8 \in \Z^2 \subset \R^2$ establishing $\alpha^* = \sqrt{324{,}850 / 246{,}773} \approx 1.147341$ at $n=9, k=3$ (improving the planar bound of~\cite{BDKP2025} with a strict metric).}
+\label{tab:points}
+\small
+\begin{tabular}{@{}cccccc@{}}
+\toprule
+Agent & Coordinates $(x,y)$ & Agent & Coordinates $(x,y)$ & Agent & Coordinates $(x,y)$ \\
+\midrule
+$p_0$ & $(313,\,-30)$ & $p_3$ & $(-893,\,-1504)$ & $p_6$ & $(-972,\,501)$ \\
+$p_1$ & $(1313,\,-30)$ & $p_4$ & $(789,\,437)$ & $p_7$ & $(571,\,-339)$ \\
+$p_2$ & $(-354,\,-364)$ & $p_5$ & $(-971,\,501)$ & $p_8$ & $(204,\,826)$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[scale=1.55]
+  \draw[->,gray!55,thin] (-2.4,0) -- (3.0,0) node[right,black,font=\scriptsize] {$x/500$};
+  \draw[->,gray!55,thin] (0,-3.3) -- (0,2.05) node[above,black,font=\scriptsize] {$y/500$};
+  \fill[blue!70!black] (0.626,-0.060) circle (1.9pt) node[below right,font=\scriptsize] {$p_0$};
+  \fill[blue!70!black] (2.626,-0.060) circle (1.9pt) node[above,font=\scriptsize] {$p_1$};
+  \fill[blue!70!black] (-0.708,-0.728) circle (1.9pt) node[below left,font=\scriptsize] {$p_2$};
+  \fill[blue!70!black] (-1.786,-3.008) circle (1.9pt) node[right,font=\scriptsize] {$p_3$};
+  \fill[blue!70!black] (1.578,0.874) circle (1.9pt) node[above right,font=\scriptsize] {$p_4$};
+  \fill[blue!70!black] (-1.942,1.002) circle (1.9pt) node[above,font=\scriptsize] {$p_5\,(\text{twin }p_6)$};
+  \fill[blue!70!black] (1.142,-0.678) circle (1.9pt) node[below right,font=\scriptsize] {$p_7$};
+  \fill[blue!70!black] (0.408,1.652) circle (1.9pt) node[above right,font=\scriptsize] {$p_8$};
+  \draw[red!70!black,dashed,thin] (-1.942,1.002) circle (6.5pt);
+\end{tikzpicture}
+\caption{Geometric layout of the nine integer points in $\R^2$ from Table~\ref{tab:points} (plotted in units of $500$). Points $p_5 = (-971,501)$ and $p_6 = (-972,501)$ form a closely spaced distinct twin pair at unit Euclidean distance $\|p_5 - p_6\|_2 = 1$, enabling any third agent $x$ to form a triad $\{p_5,p_6,x\}$ whose maximum loss for all three members is governed by $\|x - p_5\|_2$ and $\|x - p_6\|_2$.}
+\label{fig:r2}
+\end{figure}
+
+\paragraph{Proof architecture (pruned decision-tree certificate).}
+For any $3$-clustering $c : \{0,\dots,8\} \to \{0,1,2\}$, a $6$-tuple $(i_0,i_1,i_2,m_0,m_1,m_2)$ certifies an $\alpha$-core deviation for every $\alpha \in [0, \sqrt{P/Q})$ whenever:
+(i) $i_0,i_1,i_2$ are pairwise distinct;
+(ii) $m_r \ne i_r$ and $c(m_r) = c(i_r)$ for each $r \in \{0,1,2\}$; and
+(iii) the six non-strict integer inequalities
+$P \cdot \|p_{i_r} - p_{i_s}\|_2^2 \le Q \cdot \|p_{i_r} - p_{m_r}\|_2^2$ ($r \ne s \in \{0,1,2\}$) hold.
+Indeed, since $m_r \ne i_r$ gives $\|p_{i_r} - p_{m_r}\|_2^2 > 0$, any $\alpha \ge 0$ with $\alpha^2 < P/Q$ satisfies $\alpha^2 \|p_{i_r} - p_{i_s}\|_2^2 < \|p_{i_r} - p_{m_r}\|_2^2 \le \ell_{i_r}(C(i_r))^2$.
+Because each leaf depends only on three cluster-equality conditions $c(m_r) = c(i_r)$, all $3^9 = 19{,}683$ clusterings collapse (using cluster-label permutation invariance to fix $c(0)=0$ and swap $1 \leftrightarrow 2$ on the first non-zero label) to a \textbf{$346$-leaf decision tree} of maximum depth~$8$.
+Our Lean~\texttt{v4.36.0} module \texttt{MaxLossCore.CertificateTree} checks all $346$ leaves purely inside the Lean kernel by definitional equality (\texttt{rfl}) in $1.5\,\mathrm{s}$ without \texttt{native\_\allowbreak decide}.
+
+\begin{remark}[Fixed-certificate LP metric bound and relation to~\cite{BDKP2025}]
+Holding our $346$-leaf certificate's $2{,}076$ deviating-triad comparisons ($166$ distinct edge pairs) fixed and asking for the largest $\alpha \ge 1$ admitting a strict metric $d \in \R_{>0}^{\binom{9}{2}}$ satisfying all $252$ nontrivial triangle inequalities $d_{ac} \le d_{ab} + d_{bc}$ and all certificate separation inequalities $\alpha d_{i_r i_s} \le d_{i_r m_r}$ yields a fixed-$\alpha$ linear feasibility program whose exact optimum matches the $2^{1/5} \approx 1.148698$ general-metric threshold of~\cite{BDKP2025}.
+The upper bound $\alpha \le 2^{1/5}$ follows from a five-step comparison chain present directly in our certificate leaves:
+\[
+  \max(d_{14}, d_{48}) \;\xrightarrow{\alpha}\; d_{47} \;\xrightarrow{\alpha}\; d_{27} \;\xrightarrow{\alpha}\; d_{25} \;\xrightarrow{\alpha}\; d_{58} \;\xrightarrow{\alpha}\; d_{18},
+\]
+where each arrow encodes a certificate constraint $\alpha d_{e} \le d_{e'}$, yielding $\alpha^5 \max(d_{14}, d_{48}) \le d_{18} \le d_{14} + d_{48} \le 2\max(d_{14}, d_{48})$.
+Attainment is witnessed explicitly by the seven-level strict metric $d(i,j) = 2^{E_{ij}/5}$ ($i \ne j$, $d(i,i)=0$) with symmetric exponent matrix
+\[
+  E = \begin{pmatrix}
+    -&2&0&5&0&4&4&0&1\\
+    2&-&6&6&0&6&6&0&5\\
+    0&6&-&4&4&3&3&2&4\\
+    5&6&4&-&5&5&5&4&6\\
+    0&0&4&5&-&5&5&1&0\\
+    4&6&3&5&5&-&0&5&4\\
+    4&6&3&5&5&0&-&5&4\\
+    0&0&2&4&1&5&5&-&3\\
+    1&5&4&6&0&4&4&3&-
+  \end{pmatrix}.
+\]
+In exact algebraic arithmetic (independently verified by \texttt{scripts/\allowbreak independent\_\allowbreak audit.py} directly from this matrix), $E$ satisfies all $252$ unordered nontrivial triangle inequalities (no triple with sorted exponents $a \le b \le c$ has $c - a = 6$ and $b - a \le 1$, since $1 + 2^{2/5} > 2^{6/5}$) and satisfies $E_{i_r i_s} + 1 \le E_{i_r m_r}$ across all $2{,}076$ leaf comparisons of the $346$-leaf certificate, proving $\alpha$-core emptiness for every $\alpha < 2^{1/5}$.
+Our nine explicit integer points in $\R^2$ already reach $\alpha^* \approx 1.147341$, within $0.12\%$ of this fixed-certificate LP optimum and prior general-metric lower bound.
+\end{remark}
+
+\section{Exact Agent Minimality: \texorpdfstring{$n^* = 9$}{n* = 9} (Strict-All Blocking)}
+
+We prove that nine agents is the exact positive minimum for strict-all core emptiness across all $k \ge 1$ and all metric spaces---indeed, across all symmetric non-negative dissimilarities with zero diagonal, even without the triangle inequality. (We require $n \ge 1$, since at $n=0$ the empty coalition vacuously satisfies $|S| \ge 0/k$.)
+
+\begin{theorem}[Universal Existence for $k=1$ and $n \le 2k$]
+\label{thm:small-tau}
+Let $n, k \ge 1$ satisfy either $k = 1$ or $n \le 2k$ (equivalently $\lceil n/k \rceil \le 2$), and let $d : N \times N \to \R_{\ge 0}$ satisfy $d(i,i)=0$ and $d(i,j)=d(j,i)$ for all $i,j \in N$. Then there exists a $k$-clustering in the exact strict-all $1$-core. In particular, a strict-all $1$-core clustering always exists for every $1 \le n \le 4$ and every $k \ge 1$.
+\end{theorem}
+
+\begin{proof}[Proof sketch (formalized in \texttt{MaxLossCore.UniversalTheory})]
+For $k = 1$, the single cluster $N$ lies in the core since $|S| \ge n \ge 1$ forces $S = N$.
+For $n \le k$, placing each agent in a singleton cluster gives $\ell_i(C(i)) = 0$ for all $i$.
+For $2 \le k < n \le 2k$, we induct on $n$: choose a distinct pair $\{u,v\}$ minimizing $d(u,v)$ over all pairs, assign $\{u,v\}$ to one cluster, and recurse on $(n-2, k-1)$, which still satisfies $n-2 \le 2(k-1)$.
+Since $n > k$, any deviating coalition $S$ has $|S| \ge \lceil n/k \rceil = 2$.
+If $u \in S$ (or $v \in S$), any second member $w \in S \setminus \{u\}$ satisfies $\ell_u(S) \ge d(u,w) \ge d(u,v) = \ell_u(\{u,v\})$, preventing $u$ from strictly improving.
+If $u, v \notin S$, then $|S| \ge 2 \ge (n-2)/(k-1)$, contradicting the induction hypothesis.
+\end{proof}
+
+\begin{lemma}[Exact Strict-Order and Min-Diameter Symmetry-Breaking Reduction]
+\label{lem:reduction}
+Let $n, k \ge 1$ with $\tau = \lceil n/k \rceil \ge 3$ and $\tau \le n$.
+If there exists any symmetric non-negative $d : N \times N \to \R_{\ge 0}$ with $d(i,i)=0$ (possibly with arbitrary ties or zero off-diagonal entries) whose strict-all $1$-core is empty, then there exists a strict total order on unordered pairs $E(K_n)$, represented by an edge-injective symmetric weight $w : N \times N \to \N$, whose strict-all $1$-core is also empty and which satisfies the five symmetry-breaking conditions:
+\begin{enumerate}[label=(SB\arabic*),leftmargin=3.2em,itemsep=1pt]
+  \item For every edge $e \in \binom{\{0,\dots,\tau-1\}}{2} \setminus \{\{0,1\}\}$, $w(e) < w(0,1)$.
+  \item For every $\tau$-subset $S \subseteq N$ with $\{0,1\} \not\subseteq S$, there exists $e \in \binom{S}{2}$ with $w(0,1) < w(e)$.
+  \item $w(0,2) < w(0,3) < \dots < w(0,\tau-1)$.
+  \item $w(0,\tau) < w(0,\tau+1) < \dots < w(0,n-1)$.
+  \item $w(0,2) < w(1,j)$ for all $j \in \{2,\dots,\tau-1\}$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}[Proof sketch (formalized in \texttt{MaxLossCore.UniversalTheory})]
+Breaking ties in $d$ lexicographically by canonical edge index strictly preserves every strict inequality $d(i,j) < d(i,j^*)$, hence preserves every deviating coalition.
+In the resulting strict edge-order, choose a $\tau$-subset $S^*$ minimizing $\operatorname{diam}(S) = \max_{e \in \binom{S}{2}} w(e)$, and let $\{u,v\}$ be the unique maximum-weight edge of $S^*$.
+Because distinct $\tau$-subsets may share the same maximum edge $\{u,v\}$, (SB2) is imposed strictly on those $S$ not containing both endpoints of $\{u,v\}$, where $\max_{e \in \binom{S}{2}} w(e) \ne w(u,v)$ forces strict inequality.
+Relabeling $\{u,v\}$ to $\{0,1\}$ so the minimum cut-edge between $\{u,v\}$ and $S^* \setminus \{u,v\}$ is incident to $0$, and sorting $S^* \setminus \{u,v\}$ and $N \setminus S^*$ by distance to $0$, yields (SB1)--(SB5).
+\end{proof}
+
+By monotonicity of $\max$, every $\tau$-subset of a strictly deviating coalition of size at least $\tau$ also strictly deviates; hence a strictly deviating coalition of size at least $\tau$ exists if and only if a strictly deviating coalition of size exactly $\tau$ exists (formalized as \texttt{exists\_\allowbreak dev\_\allowbreak ge\_\allowbreak iff\_\allowbreak eq} in \texttt{UniversalTheory.lean}).
+For $1 \le n \le 8$, Theorem~\ref{thm:small-tau} covers every $(n,k)$ with $k=1$ or $n \le 2k$, leaving exactly six nontrivial pairs: $(5,2), (6,2), (7,2), (7,3), (8,3), (8,2)$.
+Encoding the existence of a strict edge-order satisfying (SB1)--(SB5) and having an empty strict-all $1$-core as a propositional CNF, \texttt{CaDiCaL} certifies all six pairs---together with $(9,4)$---as \textsc{UNSAT} with ASCII LRAT proofs independently checked by \texttt{lrat-check} (Table~\ref{tab:minimality}).
+
+\begin{theorem}[Exact Minimality for Strict-All Blocking]
+\label{thm:minimality}
+For every $1 \le n \le 8$, every $k \ge 1$, and every symmetric non-negative dissimilarity $d : N \times N \to \R_{\ge 0}$ with $d(i,i)=0$, a strict-all $1$-core $k$-clustering under maximum loss always exists. Moreover, at $n = 9$, a strict-all $1$-core clustering always exists for $k \in \{1, 4, 5, 6, 7, 8, 9\}$, whereas it can fail in $\R^2$ for $k = 3$ (the case $(n,k)=(9,2)$ remains open).
+\end{theorem}
+
+\begin{table}[t]
+\centering
+\caption{Strict-all core existence classification for all $1 \le n \le 8$ ($k \ge 1$) and established $n=9$ cases ($k \ne 2$), with \texttt{CaDiCaL} + \texttt{lrat-check} UNSAT receipts (all seven external proofs verified with exit code $0$ and \texttt{c VERIFIED}).}
+\label{tab:minimality}
+\footnotesize
+\setlength{\tabcolsep}{3.2pt}
+\begin{tabular}{@{}ccccrrrrc@{}}
+\toprule
+$(n,k)$ & $\tau$ & Parts & Coals & Vars & Clauses & Solve (s) & Check (s) & Verdict \\
+\midrule
+$k=1$ ($n \ge 1$) & $n$ & $1$ & $1$ & \multicolumn{4}{c}{Universal Lean~4 theorem (\texttt{core\_exists\_k\_eq\_one})} & \textbf{Exists} \\
+$n \le 2k$ ($k \ge 1$) & $\le 2$ & all & all & \multicolumn{4}{c}{Universal Lean~4 theorem (\texttt{core\_exists\_n\_le\_two\_k})} & \textbf{Exists} \\
+$(5,2)$ & $3$ & $16$ & $10$ & $225$ & $687$ & $0.00$ & $0.00$ & \textbf{Exists (LRAT)} \\
+$(6,2)$ & $3$ & $32$ & $20$ & $1{,}025$ & $3{,}063$ & $0.01$ & $0.01$ & \textbf{Exists (LRAT)} \\
+$(7,2)$ & $4$ & $64$ & $35$ & $2{,}905$ & $11{,}439$ & $0.02$ & $0.01$ & \textbf{Exists (LRAT)} \\
+$(7,3)$ & $3$ & $365$ & $35$ & $9{,}450$ & $28{,}051$ & $0.01$ & $0.01$ & \textbf{Exists (LRAT)} \\
+$(8,3)$ & $3$ & $1{,}094$ & $56$ & $50{,}162$ & $147{,}479$ & $7.78$ & $0.73$ & \textbf{Exists (LRAT)} \\
+$(8,2)$ & $4$ & $128$ & $70$ & $12{,}488$ & $44{,}826$ & $73.20$ & $13.83$ & \textbf{Exists (LRAT)} \\
+\midrule
+$(9,3)$ & $3$ & $3{,}281$ & $84$ & \multicolumn{4}{c}{$\R^2$ witness (Table~\ref{tab:points}), Lean~4 (3 kernels)} & \textbf{EMPTY ($\alpha^* \approx 1.147$)} \\
+$(9,4)$ & $3$ & $11{,}051$ & $84$ & $590{,}982$ & $1{,}766{,}232$ & $142.30$ & $2.71$ & \textbf{Exists (LRAT)} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Positive Controls, Multi-Kernel Lean Verification, and External Audit}
+
+To guard against definitional mismatch or over-strong hypotheses, we formalize two strict-all $1$-core positive controls on $p_0,\dots,p_8$ in \texttt{PositiveControls.lean}:
+\begin{enumerate}[leftmargin=1.8em,itemsep=2pt]
+  \item \textbf{1D Projection Control:} Projecting $p_0,\dots,p_8$ onto their $x$-coordinates in $\R^1$ yields the explicit strict-all $1$-core $3$-clustering $\bigl(\{0,4,7,8\},\{1,2,3\},\{5,6\}\bigr)$ (Lean theorem \texttt{pos\_\allowbreak control\_\allowbreak 1d\_\allowbreak x\_\allowbreak proj}), matching the 1D existence theorem of~\cite{CMS2024}.
+  \item \textbf{8-Point Sub-Instance Control:} Removing the single point $p_8 = (204,826)$ leaves eight points in $\R^2$ admitting the explicit strict-all $1$-core $3$-clustering $\bigl(\{0,1,4,7\},\{2,3,5\},\{6\}\bigr)$ (Lean theorem \texttt{pos\_\allowbreak control\_\allowbreak first8\_\allowbreak r2}), directly illustrating $n^* = 9$.
+\end{enumerate}
+
+\paragraph{Scope of formal versus computational verification.}
+The five audited exports---the four headline theorems in \texttt{lean/Solution.lean} covering Theorem~\ref{thm:main}(1)--(2) (open-interval $\alpha$-core emptiness for all $\alpha \in [0, \alpha^*)$), Theorem~\ref{thm:small-tau}, Lemma~\ref{lem:reduction}, and both positive controls, together with \texttt{exists\_\allowbreak dev\_\allowbreak ge\_\allowbreak iff\_\allowbreak eq} in \texttt{UniversalTheory.lean}---compile cleanly under \texttt{lake --wfail build} (zero \texttt{sorry}, zero \texttt{native\_\allowbreak decide}, zero floating point), depend strictly on the three standard axioms \texttt{propext}, \texttt{Classical.\allowbreak choice}, and \texttt{Quot.sound}, and pass four verification runs across three distinct kernel implementations (Table~\ref{tab:kernels}): Lean~\texttt{v4.36.0} via \texttt{lake}, fresh replay through Lean's kernel via \texttt{leanchecker --fresh}, and the two independent Rust kernels \texttt{nanoda\_bin} and \texttt{con-ron} (\texttt{--verified}).
+
+Independent external exact-arithmetic components verify all remaining results:
+(i) all seven SAT/LRAT minimality proofs in Table~\ref{tab:minimality} are regenerated and checked live using \texttt{CaDiCaL} and \texttt{lrat-check};
+(ii) a zero-dependency Python stdlib exact decimal/rational auditor (using \texttt{Decimal} token parsing and integer ceiling division with zero floating-point arithmetic in any decision, immune to \texttt{python3 -O}) cross-checks the full JSON schema (rejecting Boolean-for-integer coercions), coordinates, threshold, $346$-leaf Lean AST, positive-control definitions, exact manifest coverage, and distribution hygiene; exhaustively audits all $3^9 = 19{,}683$ labeled $3$-clusterings against all $466$ eligible coalitions of sizes $3\dots 9$ ($9{,}172{,}278$ assignment--coalition pairs), confirming Theorem~\ref{thm:main}(3) ($0$ open-interval core clusterings, $90$ labeled / $15$ unordered strict-all clusterings at $\alpha = \alpha^*$ split $11/4$ between triads $\{0,4,8\}$ and $\{1,4,8\}$, and $0$ weak-plus-one-strict clusterings at $\alpha = \alpha^*$); checks the four-point 1D line $\{0,1,2,4\}$ ($k=2$: $8$ labeled strict-all vs.\ $0$ weak-plus-one-strict core clusterings); and parses the LP exponent matrix $E$ directly from this manuscript to verify all $252$ triangle inequalities, all $2{,}076$ leaf comparisons, and the $5$-step upper-bound chain; and
+(iii) an $87$-test heterogeneous control suite (all acceptance checks enforced even under \texttt{python3 -O}) passes $87/87$ expected outcomes: $85$ negative-control tamper rejections (coordinate shifts, $\alpha$-inflation, tree corruption, JSON Boolean-for-integer and float64-boundary decimal injections, broken LP matrix, positive-control perturbations, LRAT/CNF tampers, live Lean kernel diagnostic rejections, and manifest/hygiene regressions) plus $2$ positive sanity controls (the partition-free SAT check \texttt{L5.08} and an alternative valid $8$-point core partition \texttt{L7.14}).
+
+\begin{table}[t]
+\centering
+\caption{Four Lean~\texttt{v4.36.0} verification runs across three distinct kernel implementations for \texttt{Solution.lean} (all five audited exports: four headline theorems in \texttt{Solution.lean} plus \texttt{exists\_\allowbreak dev\_\allowbreak ge\_\allowbreak iff\_\allowbreak eq}; axioms strictly limited to \texttt{propext}, \texttt{Classical.\allowbreak choice}, and \texttt{Quot.sound}).}
+\label{tab:kernels}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lrrrl@{}}
+\toprule
+Run / Kernel Implementation & Declarations & Wall Time & Peak RSS & Result \\
+\midrule
+\texttt{lake --wfail build} (Lean 4.36.0 kernel) & full project & $10.72\,\mathrm{s}$ & $1.08\,\mathrm{GiB}$ & PASS ($0$ warnings) \\
+\texttt{leanchecker} \texttt{--fresh} (Lean 4.36.0 replay) & full replay & $96.55\,\mathrm{s}$ & $1.91\,\mathrm{GiB}$ & PASS (exit $0$) \\
+\texttt{nanoda\_bin} (independent Rust kernel 1) & $13{,}846$ & $3.08\,\mathrm{s}$ & $0.16\,\mathrm{GiB}$ & PASS (std.\ axioms only) \\
+\texttt{con-ron --verified --jobs=2} (Rust kernel 2) & $12{,}828$ & $8.09\,\mathrm{s}$ & $0.40\,\mathrm{GiB}$ & PASS (\texttt{--verified}) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{thebibliography}{9}
+\bibitem{BDKP2025}
+R.~Bredereck, E.~Deltl, L.~Kellerhals, and J.~Peters.
+The core in max-loss non-centroid clustering can be empty.
+\texttt{arXiv:2511.19107v1}, November 2025.
+
+\bibitem{CMS2024}
+I.~Caragiannis, E.~Micha, and N.~Shah.
+Proportional fairness in non-centroid clustering.
+In \emph{Advances in Neural Information Processing Systems (NeurIPS)}, 2024.
+\texttt{arXiv:2410.23273v1}.
+
+\bibitem{chen2019proportionally}
+X.~Chen, B.~Fain, L.~Lyu, and K.~Munagala.
+Proportionally fair clustering.
+In \emph{International Conference on Machine Learning (ICML)}, pages 1032--1041, 2019.
+
+\bibitem{micha2020proportionally}
+E.~Micha and N.~Shah.
+Proportionally fair clustering revisited.
+In \emph{International Colloquium on Automata, Languages, and Programming (ICALP)}, 2020.
+\end{thebibliography}
+
+\end{document}

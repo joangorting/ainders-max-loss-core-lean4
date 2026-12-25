@@ -1,0 +1,11 @@
+cff-version: 1.2.0
+message: "If you use this formalization, minimality proof, or counterexample, please cite it as below."
+title: "Maximum-Loss Core Emptiness in the Euclidean Plane: Exact Agent Minimality, Explicit Planar α-Core Lower Bound, and Machine-Checked Lean 4 Verification"
+authors:
+  - family-names: "Houlberg"
+    given-names: "Anders"
+    affiliation: "Ainders Math Lab, Copenhagen, Denmark"
+    orcid: "https://orcid.org/0009-0001-5943-3957"
+version: "1.0.0"
+date-released: "2026-12-25"
+license: "MIT"
