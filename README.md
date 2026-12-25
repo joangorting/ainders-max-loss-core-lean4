@@ -52,3 +52,7 @@ Options:
 - `scripts/verify_minimality_lrat.py`: Deterministic `CaDiCaL` + `lrat-check` minimality verifier for all 7 UNSAT cases `(5,2), (6,2), (7,2), (7,3), (8,3), (8,2), (9,4)`.
 - `paper/max_loss_core_disproof.tex`, `paper/max_loss_core_disproof.pdf`: Paper compiled deterministically by Tectonic (`0` warnings, `0` overfull hboxes).
 - `MANIFEST.sha256`: Complete SHA-256 manifest of every non-manifest file in this release (exact coverage enforced by `verify_all.sh` and `scripts/independent_audit.py`).
+
+## AI-Assisted Research & Verification Disclosure
+
+This work was conducted by **Anders Houlberg** (Research Lead, Ainders Math Lab, Copenhagen, Denmark) using Ainders Math Lab's AI-assisted mathematical research and formal-verification workflow, covering literature analysis, search-heuristic engineering, formalization, code synthesis, and independent multi-model adversarial review. Every mathematical claim and certificate in this repository is independently machine-checked by formal proof kernels and/or deterministic external verifiers, and the human author takes full responsibility for the release.
